@@ -1,0 +1,136 @@
+name: Build and Deploy to EKS
+
+on:
+  push:
+    # branches:
+    #   - main
+    paths:
+      - '.github/workflows/lab-49-deploy-to-eks.yaml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AWS_REGION: us-east-1
+  EKS_CLUSTER_NAME: example_eks_cluster
+  ECR_REPOSITORY: example_repo
+
+jobs:
+  deploy:
+    name: Build and Deploy
+    runs-on: ubuntu-latest
+
+    steps:
+      # -----------------------------------------
+      # step 1: checkout source code
+      # -----------------------------------------
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      # -------------------------------------------------
+      # not needed but we inspect the Github OIDC tokens
+      # -------------------------------------------------
+      - name: Inspect GitHub OIDC token claims
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const token = await core.getIDToken('sts.amazonaws.com');
+            const payload = JSON.parse(
+              Buffer.from(token.split('.')[1], 'base64url').toString()
+            );
+
+            console.log('OIDC audience:', payload.aud);
+            console.log('OIDC subject:', payload.sub);
+
+      # -----------------------------------------
+      # step 2: authenticate with AWS using OIDC
+      # -----------------------------------------
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_GITHUB_ACTIONS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # -----------------------------------------
+      # step 3: authenticate Docker with ECR
+      # -----------------------------------------
+      - name: Login to Amazon ECR
+        run: |
+          AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+
+          aws ecr get-login-password --region $AWS_REGION \
+            | docker login \
+              --username AWS \
+              --password-stdin \
+              $AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com
+              # ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.$AWS_REGION.amazonaws.com
+
+      # -----------------------------------------
+      # step 4: build and push Docker image
+      # -----------------------------------------
+      - name: Build and push Docker image
+        env:
+          # AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          ECR_REGISTRY=$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com
+          IMAGE_URI=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+
+          docker build -t $IMAGE_URI ./49-secure-eks-cluster-with-github-actions/app
+
+          docker run --rm $IMAGE_URI \
+            cat /usr/share/nginx/html/index.html
+
+          docker push $IMAGE_URI
+
+          echo "IMAGE_URI=$IMAGE_URI" >> $GITHUB_ENV
+
+      # -----------------------------------------
+      # step 5: configure EKS access
+      # -----------------------------------------
+      - name: Configure EKS access
+        run: |
+          aws eks update-kubeconfig \
+            --region $AWS_REGION \
+            --name $EKS_CLUSTER_NAME
+
+      # -----------------------------------------
+      # step 6: install kubectl 
+      # -----------------------------------------
+      - name: Install kubectl
+        uses: azure/setup-kubectl@v5
+        with:
+          version: 'v1.35.0'
+
+      # -----------------------------------------
+      # step 7: deploy application to EKS
+      # -----------------------------------------
+      - name: Deploy application
+        run: |
+          sed "s|IMAGE_IN_ECR|$IMAGE_URI|g" \
+            49-secure-eks-cluster-with-github-actions/k8s-files/eks-test.yaml \
+            > /tmp/eks-test.yaml
+
+          cat /tmp/eks-test.yaml
+
+          kubectl apply -f /tmp/eks-test.yaml
+
+      # -----------------------------------------
+      # step 8: verify deployment
+      # -----------------------------------------
+      - name: Verify deployment
+        run: |
+          kubectl rollout status deployment/eks-test --timeout=180s
+
+      - name: Verify Kubernetes resources
+        run: |
+          kubectl get deployments
+          kubectl get pods
+          kubectl describe pods -l app=my-app
+          kubectl get services
+          kubectl exec -i deployment/eks-test -- \
+            cat /usr/share/nginx/html/index.html
