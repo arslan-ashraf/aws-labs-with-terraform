@@ -1,7 +1,23 @@
 We build on lab 37 by keeping everything the same but adding various AWS EKS Addons such as Pod Identity Agent (PIAgent) and various others.  Additionally, we also configure Pod Identity Associations (PIAssoc) for pods in the EKS cluster.
 
 The purpose of EKS Addons is that they let Kubernetes applications use AWS resources as if they were native Kubernetes resources. 
- 
+
+The PIAgent is the node-level daemon that fetches credentials, while a PIAssoc is the AWS configuration rule that maps a K8s Service Account to an IAM Role.
+
+The PIAssoc is an AWS API configuration mapping stored in the EKS control plane that defines who is allowed to get what permissions, and the PIAgent actually delivers those credentials to the running pods.
+
+PIAgent intercepts credential requests from Pods and exchanges tokens with AWS.  The PIAgent is created once per cluster and the PIAssoc has to be created one per K8s Service Account for every app/role pair you want to connect.
+
+![Alt Text](aws-eks-driver-addons.png)
+
+The purpose of PIAssoc is to allow pods in the cluster to gain access to AWS services such as S3, EBS volumes, SQS, SecretsManager and more without storing any AWS secret access keys.  
+
+PIAssoc is an AWS-managed mechanism that links a Kubernetes service account with an IAM role. The EKS Pod Identity Agent (PIAgent) is a daemon running inside every worker node in the EKS cluster that other pods access through the service account.  The PIAgent then reaches out to AWS services and its the PIAssoc that determines whether permission is allowed or not.
+
+![Alt Text](aws-eks-pod-identity-association.png)
+
+The drivers provide functionality, while PIAssoc provides AWS credentials and permissions, and the PIAgent makes AWS API calls.
+
 **EBS CSI Driver** - Connects Kubernetes persistent storage to Amazon EBS volumes. It can provision, attach, mount, and detach volumes for pods that need persistent disk storage.
 
 Example: a PostgreSQL pod needs a persistent disk that survives pod restarts.
@@ -9,17 +25,6 @@ Example: a PostgreSQL pod needs a persistent disk that survives pod restarts.
 **AWS Secrets Store CSI Driver Provider** - Connects the Kubernetes Secrets Store CSI Driver to AWS SecretsManager and AWS Systems Manager Parameter Store. It lets a pod mount secret values as files, without necessarily storing them in Kubernetes Secret objects.
 
 Example: an application needs a database password stored in AWS Secrets Manager.
-
-![Alt Text](aws-eks-driver-addons.png)
-
-
-The purpose of PIAssoc is to allow pods in the cluster to gain access to AWS services such as S3, EBS volumes, SQS, SecretsManager and more without storing any AWS secret access keys.  
-
-PIAssoc is an AWS-managed mechanism that links a Kubernetes service account with an IAM role. The EKS Pod Identity Agent (PIAgent) is a pod running inside the EKS cluster that other pods access through the service account.  The PIAgent then reaches out to AWS services and its the PIAssoc that determines whether permission is allowed or not.
-
-![Alt Text](aws-eks-pod-identity-association.png)
-
-The important distinction between drivers and PIAssoc is that drivers provide functionality, while PIAssoc provides AWS credentials and permissions.
 
 
 We will perform a bunch of tests in the EKS cluster to see if the EKS addons are installed and access to them is working correctly.  We install the following adds:

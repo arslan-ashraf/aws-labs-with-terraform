@@ -20,13 +20,13 @@ kubectl apply -f kubernetes-files/production-namespace.yaml
 kubectl config set-context --current --namespace=production
 ```
 
-4. Apply rest of Kubernetes files:
+4. In the file `ingress.yaml`, replace <hostname> with the hostname stored in Route53 and <certificate-arn> with the arn of the AWS issued TLS certificate, apply the rest of Kubernetes files:
 
 ```
 kubectl apply -f kubernetes-files/load-balancer-test
 ```
 
-5. Test the load balancer by visiting the custom domain:
+5. Test the load balancer by visiting the custom domain (here, <hostname> in `ingress.yaml` is arslanashraf.site):
 
 ```
 curl -s https://arslanashraf.site
