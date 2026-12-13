@@ -90,9 +90,10 @@ spot-nodepool-7lqht   t2.small   spot       us-east-1a   ip-10-0-1-33.ec2.intern
 
 # Open four terminal windows and run each command in each terminal
 
-Window 1. See spot nodes provisioned by Karpenter:
+Window 1. See the logs for nodes provisioned by Karpenter:
 ```
-kubectl get nodes -l karpenter.sh/capacity-type=spot -w
+kubectl logs -n kube-system -l app.kubernetes.io/name=karpenter -f | \
+  grep -E "interrupt|cordon|drain"
 ```
 
 Window 2. See the nodeclaims:
@@ -139,9 +140,10 @@ Karpenter logs:
 kubectl logs -n kube-system -l app.kubernetes.io/name=karpenter -f | grep -E "interrupt|cordon|drain"
 ```
 
-Window 1. See spot nodes provisioned by Karpenter:
+Window 1. See the logs for nodes provisioned by Karpenter:
 ```
-kubectl get nodes -l karpenter.sh/capacity-type=spot -w
+kubectl logs -n kube-system -l app.kubernetes.io/name=karpenter -f | \
+  grep -E "interrupt|cordon|drain"
 ```
 
 This should show something like:
