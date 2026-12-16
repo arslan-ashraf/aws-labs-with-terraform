@@ -4,7 +4,7 @@ But in production, traffic scales with users so we don't know how many pods we n
 
 HPA then determines whether we need more or less pods and Karpenter then provisions or deprovisions compute to serve the required pods.  However, we cannot provision all pods on the same EC2 instance or even multiple EC2 instances all in the same zone.
 
-To ensure high availability (HA), we add the following piece of code to the deployment resource:
+To ensure high availability (HA), we add the following piece of code to the k8S deployment resource:
 ```
 nodeSelector:
 	karpenter.sh/capacity-type: on-demand
