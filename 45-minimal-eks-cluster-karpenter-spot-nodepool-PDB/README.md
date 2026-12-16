@@ -5,7 +5,7 @@ PDB is the Kubernetes resource that provides best effort guarantee that during a
 
 **For spot instances, PDB is mandatory and for on-demand instances PDB usage is still a best practice**.
 
-When AWS wants to take back spot instances, it sends messages which we can pick using EventBridge rules and send them to the SQS queue.  Karpenter (during installation) will be configured to poll this queue which it does by default every 10 seconds.
+When AWS wants to take back spot instances, it sends messages which we can pick up using EventBridge rules and send them to the SQS queue.  Karpenter (during installation) will be configured to poll this queue which it does by default every 10 seconds.
 
 Karpenter requires the IAM permissions which we add in its IAM policy.  We need to create a service account for creating spot instances so we add the following in the `04B-karpenter-controller-iam-policy`:
 
@@ -111,7 +111,8 @@ Window 4. See the nodes and their status provisioned by Karpenter:
 kubectl get nodes -l karpenter.sh/capacity-type=spot -w
 ```
 
-6. Get the SQS queue URL, save them in environment variables and send the interruption message:
+6. Get the SQS queue URL, the spot instance ID, and AWS account ID, save them in environment variables (QUEUE_URL, SPOT_INSTANCE_ID, AWS_ACCOUNT_ID) and send the interruption message:
+
 ```
 aws sqs send-message \
   --queue-url "$QUEUE_URL" \
@@ -120,11 +121,11 @@ aws sqs send-message \
     \"id\": \"test-interrupt-$(date +%s)\",
     \"detail-type\": \"EC2 Spot Instance Interruption Warning\",
     \"source\": \"aws.ec2\",
-    \"account\": \"123456789012\",
+    \"account\": \"$AWS_ACCOUNT_ID\",
     \"time\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",
     \"region\": \"us-east-1\",
     \"resources\": [
-      \"arn:aws:ec2:us-east-1:123456789012:instance/$SPOT_INSTANCE_ID\"
+      \"arn:aws:ec2:us-east-1:$AWS_ACCOUNT_ID:instance/$SPOT_INSTANCE_ID\"
     ],
     \"detail\": {
       \"instance-id\": \"$SPOT_INSTANCE_ID\",
@@ -142,8 +143,7 @@ kubectl logs -n kube-system -l app.kubernetes.io/name=karpenter -f | grep -E "in
 
 Window 1. See the logs for nodes provisioned by Karpenter:
 ```
-kubectl logs -n kube-system -l app.kubernetes.io/name=karpenter -f | \
-  grep -E "interrupt|cordon|drain"
+kubectl logs -n kube-system -l app.kubernetes.io/name=karpenter -f | grep -E "interrupt|cordon|drain"
 ```
 
 This should show something like:
