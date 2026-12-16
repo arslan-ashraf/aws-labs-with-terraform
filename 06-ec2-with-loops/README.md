@@ -4,7 +4,7 @@ While `terraform.tfvars` is the default file, custom files can also be passed, f
 
 But these custom names require Terrafom cli command overrides and there is an order of precedence that Terraform applies.
 
-Variable Precedence Order:
+Variable Precedence Order (from highest to lowest priority):
 
 1. CLI -var and -var-file flags (processed in the exact order they appear on the command line)
 2. Any *.auto.tfvars or *.auto.tfvars.json files (processed in lexical/alphabetical order)
