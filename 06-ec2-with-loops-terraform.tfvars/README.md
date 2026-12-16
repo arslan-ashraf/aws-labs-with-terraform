@@ -6,12 +6,16 @@ But these custom names require Terrafom cli command overrides and there is an or
 
 Variable Precedence Order (from highest to lowest priority):
 
-1. CLI -var and -var-file flags (processed in the exact order they appear on the command line)
+1. CLI -var and -var-file flags processed in the exact order they appear on the command line, so:
+	- -var-file="prod.tfvars" -var="instance_type=t3.large" ensures instance_type overrides whatever is inside prod.tfvars
+	- -var-file="base.tfvars" -var-file="override.tfvars" allows override.tfvars to overwrite shared keys from base.tfvars.
+
 2. Any *.auto.tfvars or *.auto.tfvars.json files (processed in lexical/alphabetical order)
+
 3. terraform.tfvars.json file (if present)
+
 4. terraform.tfvars file (if present)
+
 5. Environment variables (TF_VAR_<name>)
 
-
-• Flag vs. File: Passing -var-file="prod.tfvars" -var="instance_type=t3.large" ensures instance_type overrides whatever is inside prod.tfvars.
-• File vs. File: Passing -var-file="base.tfvars" -var-file="override.tfvars" allows override.tfvars to overwrite shared keys from base.tfvars.
+6. Default value provided in `varialbe` block
